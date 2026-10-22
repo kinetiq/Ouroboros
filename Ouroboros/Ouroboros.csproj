@@ -84,10 +84,6 @@
 	<ItemGroup>
 		<None Include="..\README.md" Pack="true" PackagePath="" />
 		<PackageReference Include="Anthropic" Version="13.1.0" />
-		<!-- Pinned to override the vulnerable 9.0.4 that Microsoft.ML.Tokenizers.Data.O200kBase
-		     pulls in transitively (GHSA-73j8-2gch-69rq). Safe to drop once that package ships
-		     against a patched version. -->
-		<PackageReference Include="Microsoft.Bcl.Memory" Version="10.0.13" />
 		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
 		<PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.1" />
