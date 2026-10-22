@@ -37,41 +37,44 @@
 			Powerful layer over OpenAI and Anthropic supporting chaining and recursion scenarios. Includes provider failover, a fluent SDK for chaining, templates, structured output, server-side code execution, and text processing. .NET 10 only.
 		</Description>
 		<PackageReleaseNotes>
-			5.2.1 adds OuroResponseFailure.IsTransient, contributed by Ned Emerson. It is true when a call failed for a reason that may clear on its own: a rate limit, server fault or network fault that outlasted its retries, or a blown attempt timeout. It is false when the provider rejected the request on its merits, when the error would repeat on any provider (a mapper that threw, a type that will not turn into a schema), and when the caller cancelled. The rule is the one failover already uses, so IsTransient is true for exactly the failures that move down a chain. A caller with no chain can use it to decide whether to try again later. ChatAsync and DecideAsync both set it. Nothing else changed.
+			5.2.1
+			OuroResponseFailure.IsTransient, contributed by Ned Emerson. It is true when a failure may clear on its own: a rate limit, server fault or network fault that outlasted its retries, or an attempt timeout. It is false when the provider rejected the request, when the error would repeat on any provider, and when the caller cancelled. It follows the failover rule, so true marks a failure that moves down a chain. ChatAsync and DecideAsync both set it.
 
-			5.2 adds the Decisions API, behind an experimental flag. IOuroDecisions.DecideAsync asks predicate, choice and score questions about text or images and returns probabilities rather than prose. It calls OpenAI's /v1/decisions endpoint, which is still in beta. Every Decisions type is therefore marked [Experimental("OURO001")] and can change in a minor release; suppress OURO001 to use it. AddOuroboros registers IOuroDecisions against the same client, and IOuroClient is unchanged. Retry, per-attempt timeout and cancellation behave as they do on ChatAsync, with a 30-second default timeout. There is no failover, because no other provider has an equivalent API.
+			5.2
+			Decisions API (experimental). IOuroDecisions.DecideAsync asks predicate, choice and score questions about text or images, and returns probabilities instead of prose. It calls OpenAI's /v1/decisions endpoint, which is in beta. For that reason every Decisions type is [Experimental("OURO001")] and can change in a minor release. Suppress OURO001 to use it. AddOuroboros registers IOuroDecisions with the same client. Retry, timeout and cancellation work as on ChatAsync, with a 30-second default timeout. There is no failover, because no other provider has this API.
 
-			5.2 also brings the model list up to date. OpenAI gains Gpt_6_Luna and Gpt_6_1_Sol. Anthropic gains Claude_Opus_5_5, Claude_Sonnet_5_5 and Claude_Haiku_5_5. Enum values are appended as before.
+			Models. OpenAI adds Gpt_6_Luna and Gpt_6_1_Sol. Anthropic adds Claude_Opus_5_5, Claude_Sonnet_5_5 and Claude_Haiku_5_5.
 
-			The default chat model moves from Gpt_5_4_mini to Gpt_6_Luna, OpenAI's newest low-cost tier. A call that names no model now gets a different model, a different price and a larger context window (1.05M tokens, up from 400K). Calls that name a model are unaffected.
+			Default model. A call that names no model now uses Gpt_6_Luna instead of Gpt_5_4_mini. The price is different and the context window grows from 400K to 1.05M tokens. Calls that name a model are unaffected.
 
-			Five OpenAI models are now [Obsolete], because OpenAI is shutting them down: Gpt_5, Gpt_5_mini and Gpt_5_nano on 11 December 2026, and Gpt_5_1 and Gpt_5_4_nano on 1 April 2027. Each warning names a replacement. They keep working until those dates, and removal waits for the next major version.
+			Retiring models. OpenAI is shutting down five models, so they are now [Obsolete]. Gpt_5, Gpt_5_mini and Gpt_5_nano stop on 11 December 2026. Gpt_5_1 and Gpt_5_4_nano stop on 1 April 2027. Each warning names a replacement. The next major version removes them.
 
-			Claude_Haiku_4_5 works again. It was marked as a reasoning model, so every call asked for adaptive thinking, which Haiku 4.5 does not support, and the API refused it with a 400. It now runs without thinking.
+			Fix. Claude_Haiku_4_5 works again. Ouroboros asked it for adaptive thinking, which it does not support, and the API returned a 400.
 
-			5.1.1 fixes a retry gap on OpenAI. A transport fault - a refused connection, a reset socket, a DNS failure - reaches us as a ClientResultException carrying no status, because no response arrived to carry one. The provider decided retryability from that status, where neither 429 nor 5xx matches zero, so the failure most worth another attempt got exactly one, and no failover either. It now escapes to the retry policy, which reads the inner exception chain and already handles it. Behaviour on every other status is unchanged, and no API moved.
+			5.1.1
+			Fix. OpenAI transport faults, such as a refused connection, a reset socket or a DNS failure, are now retried and can fail over. Before, they got one attempt.
 
-			5.1 adds the current models on both vendors and the two reasoning effort levels they introduced.
+			5.1
+			Models. OpenAI adds Gpt_6_Astra, Gpt_5_6_Sol, Gpt_5_6_Terra and Gpt_5_6_Luna. Anthropic adds Claude_Fable_5_1 and Claude_Fable_5.
 
-			Models. OpenAI gains Gpt_6_Astra, Gpt_5_6_Sol, Gpt_5_6_Terra and Gpt_5_6_Luna. Anthropic gains Claude_Fable_5_1 and Claude_Fable_5. Enum values are appended rather than renumbered, so anything persisting the underlying int is unaffected.
+			Reasoning effort. OuroReasoningEffort adds XHigh and Max. Older models reject them, so the call fails instead of running at a different level.
 
-			Reasoning effort. OuroReasoningEffort gains XHigh and Max. Both providers accept them on their newer models and reject them on older ones, which fails the call rather than quietly serving a different level.
+			Refusals. OuroStopReason adds Refusal, and IsComplete is false for it. Claude Fable 5.1 can refuse with HTTP 200 and an empty answer.
 
-			Refusals. OuroStopReason gains Refusal, and IsComplete now reports false for it. Claude Fable 5.1 can decline a request with HTTP 200 and an empty answer; before this it read as a finished response that happened to say nothing.
+			5.0
+			A breaking release. MIGRATION_4.4_to_5.0.md in the repository shows every change with before and after code.
 
-			Ouroboros 5.0 removes the provider SDK from the public API and adds Anthropic alongside OpenAI. It is a breaking release: MIGRATION_4.4_to_5.0.md covers every change with before and after code, and ends in a checklist.
+			Anthropic. Claude models run through the same client as OpenAI. Structured output, server-side code execution and file I/O work on both providers.
 
-			Providers. Claude models route through the same client. Configure both keys via the OuroborosOptions overload of AddOuroboros and name the model on ChatOptions. Structured output, server-side code execution and file I/O all work on either provider from one ChatOptions, because the JSON schema is generated by Ouroboros rather than taken from a vendor SDK. The OpenAI path moved off Betalgo onto the official OpenAI package over the Responses API, which is invisible from calling code with two exceptions: ChatOptions.User is now ChatOptions.OpenAi.User, and StopSequences are refused on OpenAI because the Responses API has no stop parameter at all.
+			Failover. Name fallback models with ChatOptions.FallbackModels or SetDefaultFallback. Only transient failures move down the chain. FAILOVER.md has the details.
 
-			Failover. Name fallback models per call with ChatOptions.FallbackModels, or once for the client with SetDefaultFallback, and a call the primary cannot serve is retried on the next model in the chain. Only transient failures move down it: a request the provider rejected on its merits fails where it stands, because it would fail identically on the next provider at twice the cost. A chain naming a provider you have no key for throws from AddOuroboros rather than during the outage. OnChatCompleted now fires once per attempt, so a consumer logging these writes one row per attempt, and ChatCompletedArgs gains Attempt, NextModel and Model. FAILOVER.md is the full description.
+			Responses. OuroResponseSuccess.Content holds typed blocks. StopReason and IsComplete show when a response was cut off.
 
-			Responses. OuroResponseSuccess.Content is the response broken into typed blocks, and StopReason with IsComplete make truncation visible - before this, a response cut off at the token ceiling was indistinguishable from a complete one, and truncated structured output silently parsed to a null ResponseObject. A Claude turn whose server-side tool loop pauses is now continued for you, with the blocks and token usage of every round folded into one response.
+			Reliability. ChatOptions.Timeout sets a per-attempt timeout, and ChatAsync takes a CancellationToken.
 
-			Reliability. Per-attempt timeouts via ChatOptions.Timeout, a CancellationToken parameter on ChatAsync, and a retry policy that no longer retries timeouts. A throwing OnChatCompleted hook no longer fails the chat it was logging; choose what happens with OnChatCompletedFailure. ChatAsync works on a copy of your options, so a reused ChatOptions no longer carries the first call's model forever and no longer sends a stale structured-output schema. SetDefaultChatModel finally applies the reasoning effort it accepts, which it had silently discarded since 4.0.
+			Surface. OuroClient implements IOuroClient, so you can mock it. No provider SDK type appears in the public API.
 
-			Surface. OuroClient implements IOuroClient, so you can mock it. Dialog.Messages exposes the conversation without reaching into internals. OuroClient.TokenCount now takes a model and uses the right encoding for it, so any counts you stored before 5.0 were wrong. The text-completions API, the ChatOptions sampling parameters and the NoType sentinel are gone. A conversation with no user or assistant turn is sent as system-role input on OpenAI and refused up front on Anthropic, whose API cannot express it; an empty message list is refused on both, naming the fix rather than passing along a vendor error.
-
-			Dependencies. Betalgo and TypeMerger are both gone. The template engine builds its own render context now, which also means a global context passed as an ExpandoObject reaches the template instead of being silently dropped.
+			Model enum values are always appended, so a stored int value stays valid across releases.
 		</PackageReleaseNotes>
 		<PackageTags>gpt llm openai chatgpt anthropic claude code-interpreter c#</PackageTags>
 		<Title>Ouroboros</Title>
